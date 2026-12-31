@@ -1,0 +1,51 @@
+= npm-analyzer
+
+Component for analyzing npm projects: runs `npm ls --all --package-lock-only --json` in the project folder (image based on `node:24`) and stores the dependency tree. Kotlin, Boot 4.2.x, Java 25.
+
+Triggered by https://docs.camunda.org/manual/latest/user-guide/ext-client/[external-task-client] on the following topic:
+
+* *npm-analysis*
+
+== Required
+
+* Spring config option `alexandria.sharedfolder` (default `/alexandriadata`)
+* Files in directory: `${alexandria.sharedfolder}/${business-key}`
+* Process variable `npm_project_path` (set by module-identification; fetched via `variable-names`)
+* `npm` on the PATH (provided by the image)
+* Camunda: the business key is the analysis id (used as subfolder name)
+
+A `Dockerfile-debug` is provided for local debugging.
+
+== Configuration
+
+Config dir in the config-server: `alexandria-npm-analyzer/application.yml`.
+
+[cols="2,3"]
+|===
+|Key|Meaning
+|`camunda.bpm.client.subscriptions.<topic>.process-definition-key`|bound to `${alexandria.process-definition-key}` (default `alexandria-default`)
+|`alexandria.sharedfolder`|base folder
+|`camunda.bpm.client.subscriptions.npm-analysis.variable-names`|`npm_project_path`
+|===
+
+== Database
+
+Fills the tables `npm_project`, `npm_project_dependency`, `npm_dependency`. Maps `analysis` (read).
+
+== Build, run, test
+
+Needs JDK 25 (the Maven wrapper is included; it is not committed as executable, so call it with `sh`).
+
+[source,bash]
+----
+sh ./mvnw -B -ntp verify        # build and run the tests
+docker build -t npm-analyzer .   # container image (multi-stage build)
+SPRING_CLOUD_CONFIG_URI=http://localhost:8080 SPRING_PROFILES_ACTIVE=config-server \
+  java -jar target/npm-analyzer-*.jar     # run against a config-server
+----
+
+In production the service runs from docker-compose, see the https://github.com/ProjectAlexandria/monorepo-workspace/tree/main/docs/run-guide.md[run guide]. Configuration comes from the
+config-server (`SPRING_CLOUD_CONFIG_URI`, profile `config-server`); without that profile the service starts
+without remote config.
+
+Tests: no automated tests yet (`./mvnw verify` only compiles and packages).
